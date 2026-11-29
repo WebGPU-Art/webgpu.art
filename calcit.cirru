@@ -231,7 +231,7 @@
               if (struct? raw) (&struct:to-map raw) raw
               , 'Store
           :examples $ []
-          :schema $ quote $ Fn Input (-> Store) (:generics Input)
+          :schema $ quote $ Fn Input (-> Store) (:generics Input) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-state-tree-roundtrip)
             :code $ quote $ let
                 raw $ {} $ :states
