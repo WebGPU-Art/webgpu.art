@@ -135,7 +135,10 @@
             match
               browser/storage-get $ .unwrap $ get config/site :storage-key
               (:some raw)
-                dispatch! $ schema/Op :hydrate-storage $ schema/normalize-store (parse-cirru-edn raw)
+                match (try-parse-cirru-edn-as raw schema/Store)
+                  (:ok store)
+                    dispatch! $ schema/Op :hydrate-storage store
+                  (:err msg) (eprintln "|Failed to parse stored state:" msg)
               (:none) (println "|No stored state")
             browser/add-event-listener! |beforeunload $ fn (event) (persist-storage!)
             browser/set-interval! persist-storage! 60000
@@ -159,7 +162,7 @@
           :code $ quote $ defn persist-storage! () (println |persist)
             browser/storage-set!
               .unwrap $ get config/site :storage-key
-              format-cirru-edn $ &struct:to-map $ :store @*reel
+              format-cirru-edn $ :store @*reel
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :state)
         'reload! $ %{} 'CodeEntry (:doc |)
@@ -168,8 +171,8 @@
               do (remove-watch! *reel :changes) (clear-cache!)
                 add-watch! *reel :changes $ fn (reel prev) (render-app!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
-                hud! |ok~ |Ok
-              hud! |error build-errors
+                show-hud! |ok~ |Ok
+              show-hud-js! |error build-errors
             println "|Reload finished"
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -180,6 +183,22 @@
               , dispatch!
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
+        'show-hud! $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn show-hud! (kind message)
+            let
+                f $ js-cast hud! $ Fn String String (-> Unit)
+              f kind message
+            , &unit
+          :examples $ []
+          :schema $ quote $ Fn String String (-> Unit) (:features :io :js-ffi)
+        'show-hud-js! $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn show-hud-js! (kind payload)
+            let
+                f $ js-cast hud! $ Fn String JsObject (-> Unit)
+              f kind payload
+            , &unit
+          :examples $ []
+          :schema $ quote $ Fn String JsObject (-> Unit) (:features :io :js-ffi)
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.main
           :require
@@ -227,9 +246,9 @@
             -> $ typed/State Op Store
         'normalize-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn normalize-store (raw)
-            decode-map-as
-              if (struct? raw) (&struct:to-map raw) raw
-              , 'Store
+            match (try-struct->map raw)
+              (:some m) (decode-map-as m 'Store)
+              (:none) (decode-map-as raw 'Store)
           :examples $ []
           :schema $ quote $ Fn Input (-> Store) (:generics Input) (:open :decode)
           :tests $ [] $ %{} 'TestEntry (:name |legacy-state-tree-roundtrip)
@@ -242,7 +261,8 @@
                     :meta $ {} $ :data 0
                 typed $ normalize-store raw
               assert= raw $ &struct:to-map typed
-              assert= typed $ normalize-store $ parse-cirru-edn (format-cirru-edn typed)
+              assert= (Result :ok typed)
+                try-parse-cirru-edn-as (format-cirru-edn typed) Store
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
             Store :states $ {} $ :cursor ([])
