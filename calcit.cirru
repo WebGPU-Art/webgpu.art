@@ -34,7 +34,7 @@
                   list->
                     {} $ :style $ {} (:padding "|0px 20px")
                     -> demos $ map $ fn (info)
-                      hint-fn $ Fn Demo $ -> (List DemoChild)
+                      fn-type $ Fn Demo $ -> (List DemoChild)
                       [] (:name info)
                         div ({})
                           a $ {}
@@ -122,6 +122,7 @@
               (reel.typed/Control control) (typed/apply-control updater @*reel control)
               (app.schema/Op action)
                 typed/record-op updater @*reel action (generate-id!) (unix-time-ms)
+            render-app!
             , &unit
           :examples $ []
           :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :js-ffi :state)
@@ -130,7 +131,6 @@
             println "|Running mode:" $ if config/dev? |dev |release
             if config/dev? $ calcit.js/load-console-formatter!
             render-app!
-            add-watch! *reel :changes $ fn (reel prev) (render-app!)
             listen-devtools! |k on-control!
             match
               browser/storage-get $ .unwrap $ get config/site :storage-key
@@ -168,9 +168,9 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (remove-watch! *reel :changes) (clear-cache!)
-                add-watch! *reel :changes $ fn (reel prev) (render-app!)
+              do (clear-cache!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
+                render-app!
                 show-hud! |ok~ |Ok
               show-hud-js! |error build-errors
             println "|Reload finished"
